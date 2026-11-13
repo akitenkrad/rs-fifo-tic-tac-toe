@@ -1,0 +1,18 @@
+# rs-fifo-tic-tac-toe record v1
+rule = t3
+kx = 3
+ko = 4
+first = human
+human = Alice
+cpu = Bob
+
+1
+2
+4
+7
+5
+6
+3
+1
+8
+4
