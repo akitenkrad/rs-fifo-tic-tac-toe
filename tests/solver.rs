@@ -88,3 +88,57 @@ fn t3_k3_principal_variation_is_the_published_thirteen_ply_win() {
         })
     );
 }
+
+/// Initial-position value of all 75 conditions (3 rules × k_X × k_O), cross-checked against
+/// the research code at github.com/akitenkrad/exp-fifo-tic-tac-toe (commit 78dfbef).
+/// Rows are k_X and columns k_O, both in the order 1, 2, 3, 4, ∞.
+/// Positive = X wins in n plies, negative = O wins in n plies, 0 = draw.
+const ALL_CONDITIONS: [(Rule, [[i32; 5]; 5]); 3] = [
+    (
+        Rule::T1,
+        [
+            [0, 0, 0, -8, -8],
+            [0, 0, 0, -8, -8],
+            [0, 0, 0, -14, -10],
+            [7, 7, 9, 0, 0],
+            [7, 7, 9, 0, 0],
+        ],
+    ),
+    (
+        Rule::T2,
+        [
+            [0, 0, -8, -8, -8],
+            [5, 7, -10, -10, -10],
+            [5, 7, 9, -10, -10],
+            [5, 7, 9, 11, 0],
+            [5, 7, 9, 0, 0],
+        ],
+    ),
+    (
+        Rule::T3,
+        [
+            [0, 0, -10, -8, -8],
+            [0, 0, -8, -8, -8],
+            [5, 7, 13, -10, -10],
+            [5, 7, 9, 11, 0],
+            [5, 7, 9, 0, 0],
+        ],
+    ),
+];
+
+#[test]
+fn every_condition_matches_the_research_code() {
+    for (rule, table) in ALL_CONDITIONS {
+        for (row, kx) in Capacity::VALUES.into_iter().enumerate() {
+            for (column, ko) in Capacity::VALUES.into_iter().enumerate() {
+                let expected = match table[row][column] {
+                    0 => Evaluation::Draw,
+                    n if n > 0 => Evaluation::Win(n as u32),
+                    n => Evaluation::Loss(n.unsigned_abs()),
+                };
+                let actual = solved(rule, kx, ko).initial_value();
+                assert_eq!(actual, expected, "{rule:?} k_X={kx:?} k_O={ko:?}");
+            }
+        }
+    }
+}

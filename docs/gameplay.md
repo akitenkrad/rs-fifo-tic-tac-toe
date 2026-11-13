@@ -1,0 +1,107 @@
+**English** | [日本語](gameplay.ja.md)
+
+# Playing rs-fifo-tic-tac-toe
+
+## Rules
+
+FIFO tic-tac-toe is played on a 3 × 3 board. The first player plays **X**, the second plays **O**, and three of your marks in a row — horizontally, vertically or diagonally — wins, as in ordinary tic-tac-toe.
+
+The difference is that old marks vanish. Each player i may keep at most **k<sub>i</sub>** marks on the board. When a player places a mark that would take them over k<sub>i</sub>, their own **oldest** mark is removed — first in, first out. With k<sub>i</sub> = ∞ a player's marks never vanish; with k<sub>X</sub> = k<sub>O</sub> = ∞ the game is ordinary tic-tac-toe.
+
+The cells are numbered 1–9 in reading order, starting at the top left:
+
+```text
+1 2 3
+4 5 6
+7 8 9
+```
+
+## Timing rules
+
+When exactly the oldest mark vanishes changes the game. There are three timing rules:
+
+| Rule | Order | Difference from ordinary tic-tac-toe |
+|---|---|---|
+| T1 | Remove oldest → place → check line | You may play on the cell your oldest mark has just left |
+| T2 | Place → check line → remove oldest | The mark about to vanish still counts towards a line |
+| **T3** (default) | Place → remove oldest → check line | Only the marks left on the board count |
+
+Under T1 and T3 a player with k<sub>i</sub> ≤ 2 can never complete a line; under T2 the limit is k<sub>i</sub> ≤ 1, because k<sub>i</sub> + 1 marks are on the board when the line is checked.
+
+## How a game ends
+
+- **Win** — the player who completes a line wins.
+- **No legal move** — if the player to move has no empty cell to play, the game is a draw.
+- **Repetition** — marks keep vanishing, so a game can return to an earlier position and loop forever. When the same position (the board, each player's marks from oldest to newest, and the player to move) occurs for the **third** time, the game is a draw.
+
+## Starting a game
+
+Run `rs-fifo-tic-tac-toe` (or `cargo run --release`) to open the title screen.
+
+| Key | Setting | Values |
+|---|---|---|
+| `r` | Timing rule | T1 / T2 / T3 (the selected rule's order is shown below the settings) |
+| `x` | Marks X keeps (k<sub>X</sub>) | 1 / 2 / 3 / 4 / ∞ |
+| `o` | Marks O keeps (k<sub>O</sub>) | 1 / 2 / 3 / 4 / ∞ |
+| `d` | Difficulty | Easy / Normal / Perfect |
+| `f` | First player (plays X) | You / CPU |
+| `l` | Language | English / 日本語 |
+| `Enter` / `Space` | Start | |
+| `q` | Quit | |
+
+The defaults are T3 with k<sub>X</sub> = k<sub>O</sub> = 3. The rule and the capacities can also be given on the command line:
+
+```sh
+rs-fifo-tic-tac-toe --rule t2 --kx 4 --ko inf
+```
+
+| Option | Values |
+|---|---|
+| `--rule <RULE>` | `t1`, `t2`, `t3` |
+| `--kx <KX>`, `--ko <KO>` | `1`, `2`, `3`, `4`, `inf` |
+| `--record-dir <DIR>` | Where `s` saves records (see [replay](replay.md)) |
+| `--lang <LANG>` | `en` (default) or `ja` |
+
+For every new combination of rule and capacities the game solves all reachable positions in the background (see [analysis](analysis.md)); this takes well under a second in a release build. You can play while it runs; the evaluation panel shows "solving…" and the CPU waits for the result. Solved combinations are kept for the rest of the session.
+
+The CPU picks one of the best moves with a probability that depends on the difficulty — 20 % on Easy, 65 % on Normal — and otherwise plays a random legal cell. On Perfect it always plays a best move: it wins as fast as possible when it can win, keeps a draw when it cannot, and holds out as long as possible when it is lost.
+
+## Controls during a game
+
+| Key | Action |
+|---|---|
+| `←` `↑` `↓` `→` | Move the cursor |
+| `1`-`9` | Play on that cell |
+| `Enter` / `Space` | Play on the selected cell |
+| `h` | Hint: highlight the best move |
+| `e` | Toggle the evaluation panel |
+| `s` | Save the current game as a record file (see [replay](replay.md)) |
+| `n` | New game |
+| `t` / `Esc` | Back to the title screen |
+| `q` / `Ctrl-C` | Quit |
+
+## Following the marks
+
+- The status panel shows the rule and both capacities, and each player's marks from oldest to newest, e.g. `X: 2 → 4 → 9`.
+- While a game is in progress, a mark that will vanish on its owner's next move is drawn dimmed with a small `−` marker. A vanishing mark fades out.
+- The move log shows the vanished cell after each move, e.g. `7. Alice X 3 (−2)`: Alice played 3 and her mark on 2 vanished.
+- When someone wins, the three cells of the line are highlighted in red. The side panel keeps a win / loss / draw tally for the session.
+
+## The evaluation panel
+
+Press `e` to label every cell you can play with the result of playing there, assuming perfect play afterwards, from the point of view of the player to move:
+
+- **Win n** — you win, and the game ends after `n` moves counting this one (`Win 1` is an immediate win).
+- **Draw** — neither side can force a win.
+- **Loss n** — the opponent can force a win, ending the game after `n` moves.
+
+## Language
+
+The interface is in English by default. Switch to Japanese with `l` on the title screen, or start the game with `--lang ja` (this also works for `replay`).
+
+## Terminal requirements
+
+- At least **80 × 24** cells. A smaller terminal shows a message asking you to enlarge it.
+- A true-colour (24-bit) terminal is recommended: WezTerm, iTerm2, kitty, Alacritty, …
+- Marks are drawn with background-coloured cells, so no special font is required.
+- If box-drawing characters look misaligned in a CJK locale, set your terminal's *East Asian Ambiguous width* to 1 (narrow).

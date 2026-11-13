@@ -1,0 +1,50 @@
+[English](development.md) | **日本語**
+
+# 開発者向け情報
+
+## ビルド
+
+```sh
+cargo build --release
+cargo run --release                      # play
+cargo run --release -- replay FILE       # replay a record
+```
+
+rs-fifo-tic-tac-toe は Rust edition 2024 で，描画に [ratatui](https://ratatui.rs)，コマンドラインに [clap](https://docs.rs/clap) を使っています．構成は [rs-tic-tac-toe](https://github.com/akitenkrad/rs-tic-tac-toe) にならっています．
+
+## ソース構成
+
+| ファイル | 役割 |
+|---|---|
+| `src/main.rs` | コマンドラインの解析，イベントループ，`replay --print` |
+| `src/lib.rs` | 以下のモジュールをライブラリとして公開する（結合テストのため） |
+| `src/game.rs` | ルール．消えるタイミング T1〜T3，残せる手の数，手の順序，一列と繰り返しの判定．UI に依存しない |
+| `src/solver.rs` | 局面の `u64` への詰め込み，到達できる局面のグラフの構築，後退解析 |
+| `src/ai.rs` | 難易度，CPU の着手選択，小さな xorshift 乱数 |
+| `src/record.rs` | `.fttrec` 棋譜の読み書き |
+| `src/i18n.rs` | 画面に出るすべての文言の英語と日本語 |
+| `src/app.rs` | 画面遷移，入力，通常モードとリプレイモード，バックグラウンドでの解析，アニメーション，セッション戦績 |
+| `src/ui.rs` | 描画 |
+
+ソルバは規則と残せる手の数の組み合わせごとに 1 回，別スレッドで動き，結果はセッション中キャッシュされます．CPU・ヒント・評価パネルは，その結果を待って使います．
+
+## テスト
+
+```sh
+cargo test                                      # unit and integration tests
+cargo test --release --test solver              # the solver tests, faster
+cargo test -- --ignored --nocapture             # text dump of the screens and a full game against the CPU
+cargo clippy --all-targets -- -D warnings
+cargo fmt --check
+```
+
+結合テストは `tests/` にあります．
+
+| ファイル | 確かめること |
+|---|---|
+| `rules.rs` | T1 で空いたばかりのマスに打てること，T2 で消える手を一列に数えること，T3 で数えないこと，k = ∞，打てるマスがない場合，3 回の繰り返し |
+| `solver.rs` | 局面の数，値，勝てる初手，13 手の最善手順，研究用のコード [exp-fifo-tic-tac-toe](https://github.com/akitenkrad/exp-fifo-tic-tac-toe) との 75 条件すべての照合 |
+| `records.rs` | 全サンプル棋譜．終局する棋譜は最善手どうしで，ソルバの値と一致すること．T1 の棋譜は 3 回目の繰り返しで終わること |
+| `record_i18n.rs` | ヘッダの解析と行番号付きのエラー，往復，言語ごとの既定名 |
+| `app_i18n.rs`，`i18n.rs` | タイトル画面の設定キー，全文言の翻訳，日本語の用語 |
+| `regression.rs` | 境界値，パーサのエラー，全設定での手の順序と盤面の不変条件，キー操作による状態遷移 |

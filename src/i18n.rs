@@ -409,7 +409,7 @@ impl Msg {
             (Self::NextToVanish, Lang::En) => "Next to vanish",
             (Self::NextToVanish, Lang::Ja) => "次に消える手",
             (Self::RepetitionDraw, Lang::En) => "Draw by threefold repetition",
-            (Self::RepetitionDraw, Lang::Ja) => "同一局面の3回出現で引き分け",
+            (Self::RepetitionDraw, Lang::Ja) => "同じ局面が 3 回現れたので引き分け",
         }
     }
 }

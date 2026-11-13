@@ -1,0 +1,174 @@
+<svg width="100%" viewBox="0 0 1200 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="hero-title hero-desc">
+  <title id="hero-title">rs-fifo-tic-tac-toe — Tic-tac-toe where old marks vanish</title>
+  <desc id="hero-desc">A terminal tic-tac-toe board under timing rule T3 with three marks per player. X places a fourth mark while its oldest mark fades and leaves a first-in, first-out queue.</desc>
+
+  <style>
+    .title,
+    .subtitle,
+    .eyebrow,
+    .label,
+    .small,
+    .tiny {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    .title { font-size: 39px; font-weight: 700; letter-spacing: -1.2px; fill: #2C2C2A; }
+    .subtitle { font-size: 16px; font-weight: 400; fill: #5F5E5A; }
+    .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 2.4px; fill: #0F6E56; }
+    .label { font-size: 11px; font-weight: 700; letter-spacing: 1.1px; fill: #5F5E5A; }
+    .small { font-size: 12px; font-weight: 600; fill: #5F5E5A; }
+    .tiny { font-size: 10px; font-weight: 650; fill: #5F5E5A; }
+    .cell-number { font-size: 10px; font-weight: 600; fill: #5F5E5A; opacity: 0.46; }
+    .mark-x { font-size: 31px; font-weight: 800; fill: #534AB7; }
+    .mark-o { font-size: 29px; font-weight: 800; fill: #0F6E56; }
+    .queue-x { font-size: 25px; font-weight: 800; fill: #534AB7; }
+    .chip-text { font-size: 11px; font-weight: 700; fill: #534AB7; }
+    .eval-text { font-size: 11px; font-weight: 700; fill: #0F6E56; }
+
+    .terminal { fill: #F8F7F3; stroke: #5F5E5A; stroke-width: 1.2; }
+    .panel { fill: #F1EFE8; stroke: #C7C5BD; stroke-width: 0.8; }
+    .board-cell { fill: #F8F7F3; stroke: #C7C5BD; stroke-width: 0.9; }
+    .x-cell { fill: #EEEDFE; stroke: #534AB7; stroke-width: 0.9; }
+    .x-new-cell { fill: #EEEDFE; stroke: #534AB7; stroke-width: 2; }
+    .o-cell { fill: #E1F5EE; stroke: #0F6E56; stroke-width: 0.9; }
+    .ghost-cell { fill: #F8F7F3; stroke: #534AB7; stroke-width: 1.2; stroke-dasharray: 4 3; opacity: 0.58; }
+    .ghost-mark { fill: none; stroke: #534AB7; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 5 4; opacity: 0.48; }
+    .ghost-text { fill: none; stroke: #534AB7; stroke-width: 1.3; stroke-dasharray: 3 2; opacity: 0.5; }
+    .panel-line { stroke: #C7C5BD; stroke-width: 0.8; }
+    .rule { stroke: #0F6E56; stroke-width: 2; stroke-linecap: round; }
+    .dot { fill: #5F5E5A; opacity: 0.5; }
+    .queue-arrow { stroke: #5F5E5A; stroke-width: 1.5; fill: none; stroke-linecap: round; }
+    .fifo-arrow { stroke: #534AB7; stroke-width: 1.7; fill: none; stroke-linecap: round; }
+    .callout { stroke: #534AB7; stroke-width: 1.1; fill: none; stroke-dasharray: 3 3; stroke-linecap: round; opacity: 0.78; }
+    .arrow-head-gray { fill: none; stroke: #5F5E5A; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .arrow-head-purple { fill: none; stroke: #534AB7; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .timing-chip { fill: #EEEDFE; stroke: #534AB7; stroke-width: 0.8; }
+    .eval-chip { fill: #E1F5EE; stroke: #0F6E56; stroke-width: 0.8; }
+    .new-badge { fill: #534AB7; }
+    .new-badge-text { font-size: 8px; font-weight: 800; letter-spacing: 0.6px; fill: #FFFFFF; }
+
+    @media (prefers-color-scheme: dark) {
+      .title { fill: #E5E5E2; }
+      .subtitle { fill: #B4B2A9; }
+      .eyebrow { fill: #5DCAA5; }
+      .label { fill: #B4B2A9; }
+      .small, .tiny { fill: #C7C5BD; }
+      .cell-number { fill: #B4B2A9; }
+      .mark-x, .queue-x { fill: #AFA9EC; }
+      .mark-o { fill: #5DCAA5; }
+      .chip-text { fill: #AFA9EC; }
+      .eval-text { fill: #5DCAA5; }
+
+      .terminal { fill: #20201E; stroke: #B4B2A9; }
+      .panel { fill: #3A3A37; stroke: #5F5E5A; }
+      .board-cell { fill: #282826; stroke: #5F5E5A; }
+      .x-cell, .x-new-cell { fill: #3C3489; stroke: #AFA9EC; }
+      .o-cell { fill: #085041; stroke: #5DCAA5; }
+      .ghost-cell { fill: #282826; stroke: #AFA9EC; }
+      .ghost-mark, .ghost-text { stroke: #AFA9EC; }
+      .panel-line { stroke: #5F5E5A; }
+      .rule { stroke: #5DCAA5; }
+      .dot { fill: #B4B2A9; }
+      .queue-arrow { stroke: #B4B2A9; }
+      .fifo-arrow, .callout { stroke: #AFA9EC; }
+      .arrow-head-gray { stroke: #B4B2A9; }
+      .arrow-head-purple { stroke: #AFA9EC; }
+      .timing-chip { fill: #3C3489; stroke: #AFA9EC; }
+      .eval-chip { fill: #085041; stroke: #5DCAA5; }
+      .new-badge { fill: #AFA9EC; }
+      .new-badge-text { fill: #20201E; }
+    }
+  </style>
+
+  <defs>
+    <marker id="arrow-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path class="arrow-head-gray" d="M2 1 L8 5 L2 9"/>
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path class="arrow-head-purple" d="M2 1 L8 5 L2 9"/>
+    </marker>
+  </defs>
+
+  <!-- Title block -->
+  <text class="eyebrow" x="50" y="100">TERMINAL STRATEGY GAME</text>
+  <text class="title" x="46" y="163">rs-fifo-tic-tac-toe</text>
+  <text class="subtitle" x="50" y="207">Tic-tac-toe where old marks vanish</text>
+  <path class="rule" d="M50 236 H420"/>
+
+  <!-- Terminal frame -->
+  <rect class="terminal" x="486" y="28" width="674" height="304" rx="14"/>
+  <path class="panel-line" d="M486 74 H1160"/>
+  <circle class="dot" cx="510" cy="51" r="4"/>
+  <circle class="dot" cx="526" cy="51" r="4"/>
+  <circle class="dot" cx="542" cy="51" r="4"/>
+  <text class="label" x="571" y="55">RS-FIFO-TIC-TAC-TOE · ANALYSIS</text>
+  <text class="small mono" x="1138" y="55" text-anchor="end">X to move</text>
+
+  <!-- Board panel -->
+  <rect class="panel" x="506" y="88" width="247" height="188" rx="8"/>
+  <text class="label" x="522" y="108">BOARD · PLACE X AT 3</text>
+
+  <rect class="o-cell" x="526" y="119" width="50" height="40" rx="5"/>
+  <rect class="ghost-cell" x="582" y="119" width="50" height="40" rx="5"/>
+  <rect class="x-new-cell" x="638" y="119" width="50" height="40" rx="5"/>
+  <rect class="board-cell" x="526" y="165" width="50" height="40" rx="5"/>
+  <rect class="x-cell" x="582" y="165" width="50" height="40" rx="5"/>
+  <rect class="o-cell" x="638" y="165" width="50" height="40" rx="5"/>
+  <rect class="o-cell" x="526" y="211" width="50" height="40" rx="5"/>
+  <rect class="board-cell" x="582" y="211" width="50" height="40" rx="5"/>
+  <rect class="x-cell" x="638" y="211" width="50" height="40" rx="5"/>
+
+  <text class="mark-o mono" x="551" y="150" text-anchor="middle">O</text>
+  <path class="ghost-mark" d="M596 128 L618 150 M618 128 L596 150"/>
+  <text class="mark-x mono" x="663" y="150" text-anchor="middle">X</text>
+  <text class="cell-number mono" x="551" y="190" text-anchor="middle">4</text>
+  <text class="mark-x mono" x="607" y="196" text-anchor="middle">X</text>
+  <text class="mark-o mono" x="663" y="196" text-anchor="middle">O</text>
+  <text class="mark-o mono" x="551" y="242" text-anchor="middle">O</text>
+  <text class="cell-number mono" x="607" y="236" text-anchor="middle">8</text>
+  <text class="mark-x mono" x="663" y="242" text-anchor="middle">X</text>
+
+  <rect class="new-badge" x="660" y="113" width="34" height="14" rx="7"/>
+  <text class="new-badge-text mono" x="677" y="123" text-anchor="middle">NEW</text>
+
+  <path class="callout" d="M582 139 H579 V264 H590" marker-end="url(#arrow-purple)"/>
+  <text class="tiny" x="598" y="268">oldest vanishes</text>
+
+  <!-- FIFO queue and state -->
+  <rect class="panel" x="769" y="88" width="365" height="188" rx="8"/>
+  <text class="label" x="787" y="108">X QUEUE · OLDEST → NEWEST</text>
+
+  <path class="fifo-arrow" d="M812 128 H786" marker-end="url(#arrow-purple)"/>
+  <text class="tiny mono" x="799" y="150" text-anchor="middle">FIFO</text>
+
+  <rect class="ghost-cell" x="818" y="120" width="46" height="46" rx="6"/>
+  <rect class="x-cell" x="886" y="120" width="46" height="46" rx="6"/>
+  <rect class="x-cell" x="954" y="120" width="46" height="46" rx="6"/>
+  <rect class="x-new-cell" x="1022" y="120" width="46" height="46" rx="6"/>
+
+  <text class="queue-x mono ghost-text" x="841" y="152" text-anchor="middle">2</text>
+  <text class="queue-x mono" x="909" y="152" text-anchor="middle">5</text>
+  <text class="queue-x mono" x="977" y="152" text-anchor="middle">9</text>
+  <text class="queue-x mono" x="1045" y="152" text-anchor="middle">3</text>
+
+  <path class="queue-arrow" d="M869 143 H879" marker-end="url(#arrow-gray)"/>
+  <path class="queue-arrow" d="M937 143 H947" marker-end="url(#arrow-gray)"/>
+  <path class="queue-arrow" d="M1005 143 H1015" marker-end="url(#arrow-gray)"/>
+
+  <text class="tiny" x="841" y="185" text-anchor="middle">leaves</text>
+  <text class="tiny" x="1045" y="185" text-anchor="middle">placed</text>
+  <path class="panel-line" d="M787 198 H1116"/>
+
+  <rect class="timing-chip" x="787" y="216" width="137" height="38" rx="7"/>
+  <text class="chip-text mono" x="855.5" y="240" text-anchor="middle">T3 · k = 3 / 3</text>
+  <rect class="eval-chip" x="936" y="216" width="180" height="38" rx="7"/>
+  <text class="eval-text mono" x="1026" y="240" text-anchor="middle">X wins in 13</text>
+
+  <!-- Status strip -->
+  <rect class="panel" x="506" y="288" width="628" height="25" rx="7"/>
+  <text class="tiny mono" x="523" y="305">retrograde solver · all positions evaluated</text>
+  <text class="tiny mono" x="1117" y="305" text-anchor="end">capacity reached → pop oldest</text>
+</svg>
