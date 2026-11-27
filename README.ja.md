@@ -26,7 +26,10 @@ cargo run --release
 rs-fifo-tic-tac-toe                                            # T3, both sides keep 3 marks
 rs-fifo-tic-tac-toe --rule t2 --kx 2 --ko 2                    # another variant
 rs-fifo-tic-tac-toe replay examples/records/t3-k3-x-wins.fttrec  # replay a game record
+rs-fifo-tic-tac-toe graphics                                   # check terminal image support
 ```
+
+タイトル画面で `a` を押すと，About 画面（ルール，消えるタイミング，操作，バージョン）を開きます．`--graphics auto|kitty|sixel|iterm2|off` で端末の画像表示方式を選べます（既定は `auto`）．詳しくは [遊び方](docs/gameplay.ja.md#端末での画像表示) を参照してください．
 
 ## ドキュメント
 

@@ -1,0 +1,24 @@
+                                                                                
+                                      FIFO                                      
+                      ╔╦╗ ╦ ╔═╗   ╔╦╗ ╔═╗ ╔═╗   ╔╦╗ ╔═╗ ╔═╗                     
+                       ║  ║ ║      ║  ╠═╣ ║      ║  ║ ║ ║╣                      
+                       ╩  ╩ ╚═╝    ╩  ╩ ╩ ╚═╝    ╩  ╚═╝ ╚═╝                     
+                                                                                
+                                FIFO TIC-TAC-TOE                                
+                       Tic-tac-toe where old marks vanish                       
+        ╭Settings──────────────────────────────────────────────────────╮        
+        │                                                              │        
+        │   Enter   Start game                                         │        
+        │   r   Timing rule           T3                               │        
+        │   x   X keeps               3                                │        
+        │   o   O keeps               3                                │        
+        │   d   Difficulty            Normal                           │        
+        │   f   First player          You                              │        
+        │   l   Language              English                          │        
+        │  Place → remove oldest → check line                          │        
+        │   q   Quit                                                   │        
+        │                                                              │        
+        ╰──────────────────────────────────────────────────────────────╯        
+                                                                                
+                          Press Enter / Space to start                          
+                                                                                

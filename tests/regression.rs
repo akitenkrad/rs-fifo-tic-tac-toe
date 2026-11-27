@@ -9,3 +9,6 @@ mod p1_state_transitions;
 
 #[path = "regression/p0_state_invariants.rs"]
 mod p0_state_invariants;
+
+#[path = "regression/graphics.rs"]
+mod graphics;

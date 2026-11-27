@@ -116,9 +116,9 @@ asciinema rec -c "rs-fifo-tic-tac-toe replay game.fttrec --exit-on-end" fttt.cas
 Output fttt.gif
 Set Width 900
 Set Height 520
-Type "rs-fifo-tic-tac-toe replay game.fttrec --interval 900 --exit-on-end"
+Type "rs-fifo-tic-tac-toe replay game.fttrec --interval 900 --exit-on-end --graphics off"
 Enter
 Sleep 20s
 ```
 
-`--exit-on-end` は最終盤面と結果を 3 秒間表示してから終了するので，録画がきれいに終わります．録画しながら手動で 1 手ずつ進めたい場合は，代わりに `--paused` を使ってください．
+`--exit-on-end` は最終盤面と結果を 3 秒間表示してから終了するので，録画がきれいに終わります．VHS では必ず `--graphics off` を付けてください．VHS は Sixel 対応の端末と判定されますが，画像は録画に写りません．録画しながら手動で 1 手ずつ進めたい場合は，代わりに `--paused` を使ってください．

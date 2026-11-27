@@ -120,9 +120,9 @@ With [VHS](https://github.com/charmbracelet/vhs), use a tape like:
 Output fttt.gif
 Set Width 900
 Set Height 520
-Type "rs-fifo-tic-tac-toe replay game.fttrec --interval 900 --exit-on-end"
+Type "rs-fifo-tic-tac-toe replay game.fttrec --interval 900 --exit-on-end --graphics off"
 Enter
 Sleep 20s
 ```
 
-`--exit-on-end` keeps the final position and the result on screen for three seconds before quitting, so the recording ends cleanly. Use `--paused` instead if you want to step through the moves by hand while recording.
+`--exit-on-end` keeps the final position and the result on screen for three seconds before quitting, so the recording ends cleanly. With VHS, always add `--graphics off`: VHS is detected as a Sixel terminal, but images do not appear in its recordings. Use `--paused` instead if you want to step through the moves by hand while recording.

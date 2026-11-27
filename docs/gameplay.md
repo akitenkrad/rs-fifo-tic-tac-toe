@@ -47,6 +47,7 @@ Run `rs-fifo-tic-tac-toe` (or `cargo run --release`) to open the title screen.
 | `f` | First player (plays X) | You / CPU |
 | `l` | Language | English / 日本語 |
 | `Enter` / `Space` | Start | |
+| `a` | About screen | Rules, timing rules, controls, version and repository URL. `Esc`, `a` or `q` returns to the title |
 | `q` | Quit | |
 
 The defaults are T3 with k<sub>X</sub> = k<sub>O</sub> = 3. The rule and the capacities can also be given on the command line:
@@ -61,10 +62,25 @@ rs-fifo-tic-tac-toe --rule t2 --kx 4 --ko inf
 | `--kx <KX>`, `--ko <KO>` | `1`, `2`, `3`, `4`, `inf` |
 | `--record-dir <DIR>` | Where `s` saves records (see [replay](replay.md)) |
 | `--lang <LANG>` | `en` (default) or `ja` |
+| `--graphics <MODE>` | `auto` (default), `kitty`, `sixel`, `iterm2` or `off`. Also valid with `replay` (see [terminal images](#terminal-images)) |
 
 For every new combination of rule and capacities the game solves all reachable positions in the background (see [analysis](analysis.md)); this takes well under a second in a release build. You can play while it runs; the evaluation panel shows "solving…" and the CPU waits for the result. Solved combinations are kept for the rest of the session.
 
 The CPU picks one of the best moves with a probability that depends on the difficulty — 20 % on Easy, 65 % on Normal — and otherwise plays a random legal cell. On Perfect it always plays a best move: it wins as fast as possible when it can win, keeps a draw when it cannot, and holds out as long as possible when it is lost.
+
+The bottom-right corner of the title screen shows the version, e.g. `v0.1.0 (abc1234)` (the version and the short git commit hash of the build; only the version when the hash is not available).
+
+## Terminal images
+
+`--graphics` selects the terminal image protocol:
+
+| Value | Meaning |
+|---|---|
+| `auto` (default) | Ask the terminal at start-up and use kitty, iTerm2 or Sixel, in that order, if supported. Inside tmux or GNU screen, or when standard input or output is not a terminal, or when the terminal does not answer within two seconds, images are not used |
+| `kitty`, `sixel`, `iterm2` | Use that protocol whatever the terminal reports, also inside tmux or GNU screen (the terminal is still asked for the size of one cell in pixels; images are not used when standard input or output is not a terminal, or when that size is unknown) |
+| `off` | Never use images |
+
+In this version every screen is still drawn with text whatever the mode; the detection result is kept for image drawing in later versions. `rs-fifo-tic-tac-toe graphics` prints the detected protocol, the size of one cell in pixels and, if images are not used, the reason, and shows a test image when images can be used. With kitty, images are deleted when the game exits (normally, on `Ctrl-C` or on a crash).
 
 ## Controls during a game
 

@@ -16,13 +16,16 @@ rs-fifo-tic-tac-toe uses Rust edition 2024, [ratatui](https://ratatui.rs) for dr
 
 | File | Role |
 |---|---|
-| `src/main.rs` | Command-line parsing, the event loop and `replay --print` |
+| `build.rs` | Embeds the short git commit hash of the build (`unknown` when git is not available) |
+| `src/main.rs` | Command-line parsing, terminal set-up and restoration (including deleting kitty images on exit), the event loop, `replay --print` and the `graphics` subcommand |
 | `src/lib.rs` | Exposes the modules below as a library for the integration tests |
 | `src/game.rs` | Rules: timing rules T1–T3, capacities, mark queues, line and repetition detection. Independent of the UI |
 | `src/solver.rs` | Packing positions into `u64`, building the reachable position graph and retrograde analysis |
 | `src/ai.rs` | Difficulty levels, CPU move selection and a small xorshift RNG |
 | `src/record.rs` | Reading and writing `.fttrec` records |
 | `src/i18n.rs` | English and Japanese text for everything the user sees |
+| `src/graphics.rs` | Choosing the terminal image protocol (`--graphics`, tmux / screen, terminal query, cell size in pixels) and the test image |
+| `src/build_info.rs` | The version string shown on the title and About screens |
 | `src/app.rs` | Screens, input, normal and replay modes, background solving, animations and the session tally |
 | `src/ui.rs` | Drawing |
 
@@ -47,4 +50,6 @@ The integration tests live in `tests/`:
 | `records.rs` | Every sample record: finished samples follow best play and match the solver; the T1 sample ends on the third repetition |
 | `record_i18n.rs` | Header parsing and errors with line numbers, round trips, default names per language |
 | `app_i18n.rs`, `i18n.rs` | Settings keys on the title screen, every message translated, the terminology of the Japanese text |
-| `regression.rs` | Boundary cases, parser errors, queue and board invariants for every configuration, and keyboard transitions |
+| `regression.rs` | Boundary cases, parser errors, queue and board invariants for every configuration, keyboard transitions, and the image protocol decision |
+
+`tests/regression/ui_baseline/` holds text dumps of the title, game, game-over and replay screens in both languages; a unit test in `src/ui.rs` checks that the screens still match them.

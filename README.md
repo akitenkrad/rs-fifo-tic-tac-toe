@@ -26,7 +26,10 @@ A terminal of at least 80 × 24 cells is required; true colour (24-bit) is recom
 rs-fifo-tic-tac-toe                                            # T3, both sides keep 3 marks
 rs-fifo-tic-tac-toe --rule t2 --kx 2 --ko 2                    # another variant
 rs-fifo-tic-tac-toe replay examples/records/t3-k3-x-wins.fttrec  # replay a game record
+rs-fifo-tic-tac-toe graphics                                   # check terminal image support
 ```
+
+Press `a` on the title screen for the About screen (rules, timing rules, controls and version). `--graphics auto|kitty|sixel|iterm2|off` selects the terminal image protocol (default `auto`); see [gameplay](docs/gameplay.md#terminal-images).
 
 ## Documentation
 
