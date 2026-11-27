@@ -10,12 +10,14 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::ai::{self, Difficulty, Rng};
+use crate::analysis::{TrailPoint, evaluation_trail};
 use crate::game::{Capacity, Evaluation, Game, Mark, Outcome, Rule, Settings, Side};
 use crate::graphics::{GraphicsDetection, TerminalPixelSize, update_cell_pixels};
 use crate::i18n::{Lang, Msg};
 use crate::record::{Record, to_text};
 use crate::solver::{Solution, solve_configuration};
 use crate::ui::board_image::BoardImageCache;
+use crate::ui::result_image::ResultImageCache;
 use crate::ui::title_image::TitleImageCache;
 
 /// CPU が考えているふりをする時間．
@@ -81,6 +83,17 @@ pub enum EvaluationPanel {
     Hidden,
     Solving,
     Ready([Option<Evaluation>; 9]),
+    Failed,
+}
+
+/// 結果画面の評価の推移の帯の状態．
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ResultTrail {
+    /// ソルバの解析を待っている．
+    Solving,
+    /// 帯の値．`perspective` はどちらの側から見た値か．
+    Ready { points: Vec<TrailPoint>, perspective: Mark },
+    /// 解析に失敗した（帯を出さない）．
     Failed,
 }
 
@@ -179,6 +192,8 @@ pub struct App {
     pub board_images: RefCell<BoardImageCache>,
     /// タイトルロゴの画像と protocol のキャッシュ．画面を移っても捨てない（タイトル画面に戻るたびに作り直さない）．
     pub title_images: RefCell<TitleImageCache>,
+    /// 結果画面の画像（縮図と帯）と protocol のキャッシュ．
+    pub result_images: RefCell<ResultImageCache>,
     record_dir: PathBuf,
     rng: Rng,
     solver: SolverCache,
@@ -228,6 +243,7 @@ impl App {
             graphics: GraphicsDetection::default(),
             board_images: RefCell::new(BoardImageCache::new()),
             title_images: RefCell::new(TitleImageCache::new()),
+            result_images: RefCell::new(ResultImageCache::new()),
             record_dir: PathBuf::from("."),
             rng: Rng::seeded(),
             solver: SolverCache::new(),
@@ -274,13 +290,15 @@ impl App {
         self.graphics = detection;
         self.board_images.get_mut().clear();
         self.title_images.get_mut().clear();
+        self.result_images.get_mut().clear();
     }
 
     pub fn update_graphics_cell_pixels(&mut self, size: TerminalPixelSize) {
         self.graphics.cell_pixels = update_cell_pixels(self.graphics.cell_pixels, size);
-        // 端末の大きさか 1 セルの画素数が変わったので，盤面とロゴの画像を作り直す．
+        // 端末の大きさか 1 セルの画素数が変わったので，盤面・ロゴ・結果画面の画像を作り直す．
         self.board_images.get_mut().clear();
         self.title_images.get_mut().clear();
+        self.result_images.get_mut().clear();
     }
 
     pub fn replay(&self) -> Option<&ReplayState> {
@@ -328,6 +346,47 @@ impl App {
             Some(solution) => EvaluationPanel::Ready(solution.evaluations(&self.game)),
             None => EvaluationPanel::Solving,
         }
+    }
+
+    /// 結果画面の帯を見る側．通常の対局は人間の側，リプレイは X の側．
+    pub fn trail_perspective(&self) -> Mark {
+        match self.mode {
+            Mode::Normal => self.human_mark(),
+            Mode::Replay(_) => Mark::X,
+        }
+    }
+
+    /// 結果画面の評価の推移の帯．ソルバが未解決なら `Solving`（解析は終局時に依頼する）．
+    pub fn result_trail(&self) -> ResultTrail {
+        let settings = self.game.settings;
+        if self.solver.failed.contains(&settings) {
+            return ResultTrail::Failed;
+        }
+        match self.solver.get(settings) {
+            Some(solution) => {
+                let perspective = self.trail_perspective();
+                ResultTrail::Ready {
+                    points: evaluation_trail(solution, settings, &self.game.history, perspective),
+                    perspective,
+                }
+            }
+            None => ResultTrail::Solving,
+        }
+    }
+
+    /// 解析済みのソルバの結果を渡す（テスト用．背景の解析を待たずに帯を出す）．
+    #[doc(hidden)]
+    pub fn provide_solution(&mut self, solution: Arc<Solution>) {
+        let settings = solution.settings();
+        self.solver.in_flight.remove(&settings);
+        self.solver.ready.insert(settings, solution);
+    }
+
+    /// 解析に失敗したことにする（テスト用）．
+    #[doc(hidden)]
+    pub fn mark_solution_failed(&mut self, settings: Settings) {
+        self.solver.in_flight.remove(&settings);
+        self.solver.failed.insert(settings);
     }
 
     pub fn on_key(&mut self, key: KeyEvent) {
@@ -552,6 +611,8 @@ impl App {
         };
         self.screen = Screen::GameOver;
         self.game_over_at = Some(Instant::now());
+        // 結果画面の評価の推移の帯のために解析を依頼する（済んでいれば何もしない）．
+        self.solver.request(self.game.settings);
         match outcome {
             Outcome::Win { side: Side::Human, .. } => {
                 self.stats.wins += 1;
@@ -699,6 +760,7 @@ impl App {
     fn finish_replay(&mut self) {
         self.screen = Screen::GameOver;
         self.game_over_at = Some(Instant::now());
+        self.solver.request(self.game.settings);
         self.cpu = None;
         self.placement = None;
         self.message = match self.game.outcome() {

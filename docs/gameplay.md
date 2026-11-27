@@ -84,7 +84,7 @@ When images are used, the board is drawn as one image: rounded cells, X as two t
 
 The title logo is also drawn as one image, in the same 37 × 5 cells as the text logo (two rows for `FIFO`, three for `TIC TAC TOE`), with rounded strokes and a faint glow. In `TIC TAC TOE` the O has the colour of O on the board and the other letters alternate between the colour of X (T, C) and the accent colour (I, A, E). `FIFO` is in the accent colour, brightest on the first F and fading in four steps towards the last O, as the oldest mark is the first to go. When images are not used, or the logo does not fit, the text logo is drawn as before.
 
-With the evaluation panel on (`e`), every empty cell you can play gets a coloured ring: green for a win, purple for a draw and red for a loss, with the number of moves `n` inside (a draw has no number). A legend under the board reads `Win n / Draw / Loss n  n = moves incl. this one`; see [the evaluation panel](#the-evaluation-panel) for what the values mean. The rest of the screen (status, move log, help, the title screen apart from the logo, and result) is still drawn with text. Without images the board is drawn with text as before and there is no legend.
+With the evaluation panel on (`e`), every empty cell you can play gets a coloured ring: green for a win, purple for a draw and red for a loss, with the number of moves `n` inside (a draw has no number). A legend under the board reads `Win n / Draw / Loss n  n = moves incl. this one`; see [the evaluation panel](#the-evaluation-panel) for what the values mean. The result screen uses two more images, a miniature of the final board and the evaluation strip (see [the result screen](#the-result-screen)). The rest of the screen (status, move log, help, the title screen apart from the logo, and the text of the result screen) is still drawn with text. Without images the board is drawn with text as before and there is no legend.
 
 `rs-fifo-tic-tac-toe graphics` prints the detected protocol, the size of one cell in pixels and, if images are not used, the reason, and shows a test image when images can be used. With kitty, images are deleted when the game exits (normally, on `Ctrl-C` or on a crash).
 
@@ -116,6 +116,20 @@ Press `e` to label every cell you can play with the result of playing there, ass
 - **Win n** — you win, and the game ends after `n` moves counting this one (`Win 1` is an immediate win).
 - **Draw** — neither side can force a win.
 - **Loss n** — the opponent can force a win, ending the game after `n` moves.
+
+## The result screen
+
+When a game ends, the whole right-hand column becomes the result frame (the status, session score and move log panels are hidden until the next game). From top to bottom it shows:
+
+1. **Headline** — who won, or a draw, in the winner's colour. The frame border blinks.
+2. **Miniature and card** — on the left a miniature of the final board (11 × 5 cells) with the red winning line, without cell numbers or evaluations; on the right a card with the number of moves, the session score (`W` wins, `L` losses, `D` draws) and the rule with both capacities, e.g. `T3  X3 O3`.
+3. **Evaluation strip** — one block per move, left to right, coloured by the theoretical value of the position after that move (perfect play from then on): the colour of X where X can force a win, purple for a draw, the colour of O where O can force a win. In normal play this is your view: your colour means you were winning, the CPU's colour that the CPU was. The last block is the actual result. A small triangle above a block marks a **blunder**: a move that made the value worse for the player who made it (from a win to a draw or a loss, or from a draw to a loss). A winning move that only makes the win take longer is not a blunder. The triangle has the colour of the player who blundered. When there are too many moves for 2 pixels per block, only the last ones are drawn and `…` is shown on the left.
+4. **Legend and blunder count** — `■X win ■Draw ■O win ▲Blunder`, and the number of blunders by X and by O.
+5. **Keys** — `Enter` new game, `t` title.
+
+The strip needs the solved positions of the rule and capacities. If they are not ready yet (for example when the CPU never had to move), `solving…` is shown in its place until they are; if solving failed, the strip, the legend and the count are left out.
+
+Without images the miniature is not shown and the strip is one coloured `■` per move (`▲` for a blunder) on a single line; when the moves do not fit, the oldest are left out and the line starts with `…`.
 
 ## Language
 
