@@ -1,5 +1,8 @@
 //! ターミナル画面の描画．
 
+pub mod board_image;
+pub mod strokes;
+
 use ratatui::{
     Frame,
     buffer::Buffer,
@@ -9,7 +12,9 @@ use ratatui::{
     widgets::{Block, BorderType, Clear, Paragraph, Wrap},
 };
 
-use crate::app::{App, EvaluationPanel, Hint, Screen};
+use ratatui_image::Image;
+
+use crate::app::{App, EvaluationPanel, Hint, Placement, Screen};
 use crate::build_info;
 use crate::game::{Capacity, Evaluation, Mark, Outcome, Side, cell_name};
 use crate::i18n::{Lang, Msg};
@@ -80,18 +85,45 @@ pub fn draw(frame: &mut Frame, app: &App) {
         frame.render_widget(Paragraph::new(message).alignment(Alignment::Center), centered(area, area.width, 1));
         return;
     }
-    match app.screen {
-        Screen::Title => draw_title(frame, app, area),
-        Screen::About => draw_about(frame, app, area),
+    let image_area = match app.screen {
+        Screen::Title => {
+            draw_title(frame, app, area);
+            None
+        }
+        Screen::About => {
+            draw_about(frame, app, area);
+            None
+        }
         Screen::Playing | Screen::GameOver => draw_game(frame, app, area),
-    }
-    draw_particles(frame.buffer_mut(), app, area);
+    };
+    draw_particles(frame.buffer_mut(), app, area, image_area);
     if app.screen == Screen::GameOver {
-        let [_, middle, _] = Layout::vertical([Constraint::Length(3), Constraint::Fill(1), Constraint::Length(4)]).areas(area);
-        let [_, side] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(32)]).areas(middle);
-        let [result, _] = Layout::vertical([Constraint::Length(9), Constraint::Fill(1)]).areas(side);
-        draw_result(frame, app, result);
+        // 結果の枠は右の列に置き，盤面（画像）とは重ならない（`result_area` のテストを参照）．
+        draw_result(frame, app, result_area(area));
     }
+}
+
+/// 対局画面の 4 つの領域: 上の状況行，盤面の列，右の列，下のヘルプ．
+fn game_areas(area: Rect) -> [Rect; 4] {
+    let [status, middle, help] = Layout::vertical([Constraint::Length(3), Constraint::Fill(1), Constraint::Length(4)]).areas(area);
+    let [board, side] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(32)]).areas(middle);
+    [status, board, side, help]
+}
+
+/// 終局の結果の枠の領域（右の列の上）．
+fn result_area(area: Rect) -> Rect {
+    let [_, _, side, _] = game_areas(area);
+    let [result, _] = Layout::vertical([Constraint::Length(9), Constraint::Fill(1)]).areas(side);
+    result
+}
+
+/// 盤面の列の中で，盤面（35×15 セル）を置く領域．
+fn board_cells_area(column: Rect) -> Rect {
+    centered(
+        Rect::new(column.x, column.y + 1, column.width, column.height.saturating_sub(1)),
+        board_image::BOARD_COLUMNS,
+        board_image::BOARD_ROWS,
+    )
 }
 
 fn draw_title(frame: &mut Frame, app: &App, area: Rect) {
@@ -216,11 +248,11 @@ fn draw_about(frame: &mut Frame, app: &App, area: Rect) {
     );
 }
 
-fn draw_game(frame: &mut Frame, app: &App, area: Rect) {
-    let [status, middle, help] = Layout::vertical([Constraint::Length(3), Constraint::Fill(1), Constraint::Length(4)]).areas(area);
+/// 対局画面を描く．盤面を画像で描いたときはその領域を返す．
+fn draw_game(frame: &mut Frame, app: &App, area: Rect) -> Option<Rect> {
+    let [status, board, side, help] = game_areas(area);
     draw_status(frame, app, status);
-    let [board, side] = Layout::horizontal([Constraint::Fill(1), Constraint::Length(32)]).areas(middle);
-    draw_board(frame, app, board);
+    let image_area = draw_board(frame, app, board);
     if app.screen == Screen::GameOver {
         let [_, log] = Layout::vertical([Constraint::Length(9), Constraint::Fill(1)]).areas(side);
         draw_move_log(frame, app, log);
@@ -228,6 +260,7 @@ fn draw_game(frame: &mut Frame, app: &App, area: Rect) {
         draw_side(frame, app, side);
     }
     draw_help(frame, app, help);
+    image_area
 }
 
 fn draw_status(frame: &mut Frame, app: &App, area: Rect) {
@@ -270,7 +303,8 @@ fn draw_status(frame: &mut Frame, app: &App, area: Rect) {
     frame.render_widget(Paragraph::new(Line::from(spans)).block(panel("")), area);
 }
 
-fn draw_board(frame: &mut Frame, app: &App, area: Rect) {
+/// 盤面を描く．画像で描いたときはその領域を返す．
+fn draw_board(frame: &mut Frame, app: &App, area: Rect) -> Option<Rect> {
     let panel = app.evaluation_panel();
     let title = match panel {
         EvaluationPanel::Hidden => Msg::Board.text(app.lang).to_string(),
@@ -282,7 +316,18 @@ fn draw_board(frame: &mut Frame, app: &App, area: Rect) {
         Paragraph::new(Span::styled(title, fg(TEXT).add_modifier(Modifier::BOLD))).alignment(Alignment::Center),
         Rect::new(area.x, area.y, area.width, 1),
     );
-    let board = centered(Rect::new(area.x, area.y + 1, area.width, area.height.saturating_sub(1)), 35, 15);
+    let board = board_cells_area(area);
+    if draw_board_image(frame, app, board) {
+        if let EvaluationPanel::Ready(_) = panel
+            && board.bottom() < area.bottom()
+        {
+            frame.render_widget(
+                Paragraph::new(evaluation_legend(app.lang)).alignment(Alignment::Center),
+                Rect::new(area.x, board.bottom(), area.width, 1),
+            );
+        }
+        return Some(board);
+    }
     let evaluations = match panel {
         EvaluationPanel::Ready(evaluations) => Some(evaluations),
         _ => None,
@@ -297,17 +342,73 @@ fn draw_board(frame: &mut Frame, app: &App, area: Rect) {
         let rect = Rect::new(board.x + col as u16 * 12, board.y + row as u16 * 5, 11, 5);
         draw_cell(frame.buffer_mut(), app, cell, rect, evaluations.as_ref(), winning);
     }
+    None
+}
+
+/// 盤面を画像で置く．画像を使えないときは何もせず `false` を返す（文字の受け皿で描く）．
+fn draw_board_image(frame: &mut Frame, app: &App, board: Rect) -> bool {
+    if app.graphics.mode == crate::graphics::GraphicsMode::Off
+        || app.graphics.cell_pixels.is_none()
+        || board.width < board_image::BOARD_COLUMNS
+        || board.height < board_image::BOARD_ROWS
+    {
+        return false;
+    }
+    let scene = board_image::BoardScene::from_app(app);
+    let mut cache = app.board_images.borrow_mut();
+    let Some(protocol) = cache.protocol(&app.graphics, &scene) else {
+        return false;
+    };
+    frame.render_widget(Image::new(protocol), board);
+    true
+}
+
+/// 画像の盤面の下に出す評価の凡例（輪の色と数字の読み方）．
+fn evaluation_legend(lang: Lang) -> Line<'static> {
+    Line::from(vec![
+        Span::styled(format!("{} n", Msg::EvalWin.text(lang)), fg(X_COLOR).add_modifier(Modifier::BOLD)),
+        Span::styled(" / ", fg(DIM)),
+        Span::styled(Msg::EvalDraw.text(lang), fg(PURPLE).add_modifier(Modifier::BOLD)),
+        Span::styled(" / ", fg(DIM)),
+        Span::styled(format!("{} n", Msg::EvalLoss.text(lang)), fg(DANGER).add_modifier(Modifier::BOLD)),
+        Span::styled(format!("  {}", Msg::EvalLegendMoves.text(lang)), fg(DIM)),
+    ])
+}
+
+/// マスの枠を決める条件．
+struct CellFlags {
+    selected: bool,
+    hinted: bool,
+    winning: bool,
+}
+
+fn cell_flags(app: &App, cell: usize, winning: Option<[usize; 3]>) -> CellFlags {
+    CellFlags {
+        selected: app.cursor == cell && (app.human_can_act() || app.cpu.as_ref().is_some_and(|turn| turn.showing)),
+        hinted: matches!(&app.hint, Hint::Moves { cells, .. } if cells.contains(&cell)),
+        winning: winning.is_some_and(|line| line.contains(&cell)),
+    }
+}
+
+/// 次に消えるマーク（いちばん古く，置ける数が上限に達している側）か．
+fn is_oldest(app: &App, cell: usize, mark: Mark) -> bool {
+    app.screen == Screen::Playing && app.game.outcome().is_none() && app.game.oldest(mark) == Some(cell) && at_capacity(&app.game, mark)
+}
+
+/// `cell` で消えていくマークのアニメーション．
+fn vanishing_placement(app: &App, cell: usize) -> Option<&Placement> {
+    app.placement
+        .as_ref()
+        .filter(|placement| app.screen == Screen::Playing && placement.vanished == Some(cell))
 }
 
 fn draw_cell(buffer: &mut Buffer, app: &App, cell: usize, area: Rect, evaluations: Option<&[Option<Evaluation>; 9]>, winning: Option<[usize; 3]>) {
-    let selected = app.cursor == cell && (app.human_can_act() || app.cpu.as_ref().is_some_and(|turn| turn.showing));
-    let hinted = matches!(&app.hint, Hint::Moves { cells, .. } if cells.contains(&cell));
-    let winning_cell = winning.is_some_and(|line| line.contains(&cell));
-    let edge = if winning_cell {
+    let flags = cell_flags(app, cell, winning);
+    let edge = if flags.winning {
         DANGER
-    } else if hinted {
+    } else if flags.hinted {
         X_COLOR
-    } else if selected {
+    } else if flags.selected {
         ACCENT
     } else {
         CELL_EDGE
@@ -329,18 +430,13 @@ fn draw_cell(buffer: &mut Buffer, app: &App, cell: usize, area: Rect, evaluation
             .placement
             .as_ref()
             .filter(|placement| placement.cell == cell)
-            .map_or(1.0, crate::app::Placement::progress);
-        let oldest =
-            app.screen == Screen::Playing && app.game.outcome().is_none() && app.game.oldest(mark) == Some(cell) && at_capacity(&app.game, mark);
+            .map_or(1.0, Placement::progress);
+        let oldest = is_oldest(app, cell, mark);
         draw_mark(buffer, area, mark, progress, oldest);
         if oldest {
             buffer.set_string(area.right().saturating_sub(2), area.y, "−", fg(DANGER).add_modifier(Modifier::BOLD));
         }
-    } else if let Some(placement) = app
-        .placement
-        .as_ref()
-        .filter(|placement| app.screen == Screen::Playing && placement.vanished == Some(cell))
-    {
+    } else if let Some(placement) = vanishing_placement(app, cell) {
         draw_mark(buffer, area, placement.mark, 1.0 - placement.progress(), true);
         buffer.set_string(area.right().saturating_sub(2), area.y, "−", fg(DANGER).add_modifier(Modifier::BOLD));
     } else if let Some(evaluation) = evaluations.and_then(|items| items[cell]) {
@@ -545,14 +641,16 @@ fn draw_help(frame: &mut Frame, app: &App, area: Rect) {
     frame.render_widget(Paragraph::new(lines).alignment(Alignment::Center).block(panel("")), area);
 }
 
-fn draw_particles(buffer: &mut Buffer, app: &App, area: Rect) {
+/// 終局のパーティクルを描く．盤面の画像を置いた領域（`image_area`）には書かない．
+fn draw_particles(buffer: &mut Buffer, app: &App, area: Rect, image_area: Option<Rect>) {
     for particle in &app.particles {
         if !(0.0..1.0).contains(&particle.x) || !(0.0..1.0).contains(&particle.y) {
             continue;
         }
         let x = area.x + (particle.x * f32::from(area.width)) as u16;
         let y = area.y + (particle.y * f32::from(area.height)) as u16;
-        if x < area.right() && y < area.bottom() && buffer[(x, y)].symbol() == " " {
+        let on_image = image_area.is_some_and(|image| image.contains(ratatui::layout::Position::new(x, y)));
+        if x < area.right() && y < area.bottom() && !on_image && buffer[(x, y)].symbol() == " " {
             buffer[(x, y)].set_char(particle.glyph).set_fg(c(particle.color));
         }
     }
@@ -1097,6 +1195,47 @@ mod tests {
         }
     }
 
+    #[test]
+    fn result_frame_never_overlaps_the_board_image_area() {
+        for width in [MIN_WIDTH, 81, 100, 120, 160, 240] {
+            for height in [MIN_HEIGHT, 25, 30, 40, 60] {
+                let area = Rect::new(0, 0, width, height);
+                let [_, column, _, _] = game_areas(area);
+                let board = board_cells_area(column);
+                let result = result_area(area);
+                assert_eq!((board.width, board.height), (35, 15), "{width}x{height}");
+                assert!(!board.intersects(result), "{width}x{height}: board {board:?} result {result:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn particles_are_not_written_over_the_board_image() {
+        let mut app = completed_app(Side::Human, &[0, 3, 1, 4, 2], Msg::HumanWins.text(Lang::En), Lang::En);
+        let area = Rect::new(0, 0, MIN_WIDTH, MIN_HEIGHT);
+        let [_, column, _, _] = game_areas(area);
+        let board = board_cells_area(column);
+        app.particles = (0..MIN_WIDTH)
+            .flat_map(|x| (0..MIN_HEIGHT).map(move |y| (x, y)))
+            .map(|(x, y)| crate::app::Particle {
+                x: (f32::from(x) + 0.5) / f32::from(MIN_WIDTH),
+                y: (f32::from(y) + 0.5) / f32::from(MIN_HEIGHT),
+                vx: 0.0,
+                vy: 0.0,
+                glyph: '*',
+                color: (255, 255, 255),
+            })
+            .collect();
+        let mut buffer = Buffer::empty(area);
+        draw_particles(&mut buffer, &app, area, Some(board));
+        for y in 0..MIN_HEIGHT {
+            for x in 0..MIN_WIDTH {
+                let inside = board.contains(ratatui::layout::Position::new(x, y));
+                assert_eq!(buffer[(x, y)].symbol() == "*", !inside, "particle at {x},{y}");
+            }
+        }
+    }
+
     fn baseline_screens(lang: Lang) -> [(&'static str, App); 4] {
         let title = App::with_lang(lang);
 
@@ -1125,19 +1264,19 @@ mod tests {
             (
                 Lang::En,
                 [
-                    include_str!("../tests/regression/ui_baseline/en/title.txt"),
-                    include_str!("../tests/regression/ui_baseline/en/playing.txt"),
-                    include_str!("../tests/regression/ui_baseline/en/game_over.txt"),
-                    include_str!("../tests/regression/ui_baseline/en/replay.txt"),
+                    include_str!("../../tests/regression/ui_baseline/en/title.txt"),
+                    include_str!("../../tests/regression/ui_baseline/en/playing.txt"),
+                    include_str!("../../tests/regression/ui_baseline/en/game_over.txt"),
+                    include_str!("../../tests/regression/ui_baseline/en/replay.txt"),
                 ],
             ),
             (
                 Lang::Ja,
                 [
-                    include_str!("../tests/regression/ui_baseline/ja/title.txt"),
-                    include_str!("../tests/regression/ui_baseline/ja/playing.txt"),
-                    include_str!("../tests/regression/ui_baseline/ja/game_over.txt"),
-                    include_str!("../tests/regression/ui_baseline/ja/replay.txt"),
+                    include_str!("../../tests/regression/ui_baseline/ja/title.txt"),
+                    include_str!("../../tests/regression/ui_baseline/ja/playing.txt"),
+                    include_str!("../../tests/regression/ui_baseline/ja/game_over.txt"),
+                    include_str!("../../tests/regression/ui_baseline/ja/replay.txt"),
                 ],
             ),
         ];

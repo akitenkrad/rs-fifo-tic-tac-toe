@@ -80,7 +80,11 @@ The bottom-right corner of the title screen shows the version, e.g. `v0.1.0 (abc
 | `kitty`, `sixel`, `iterm2` | Use that protocol whatever the terminal reports, also inside tmux or GNU screen (the terminal is still asked for the size of one cell in pixels; images are not used when standard input or output is not a terminal, or when that size is unknown) |
 | `off` | Never use images |
 
-In this version every screen is still drawn with text whatever the mode; the detection result is kept for image drawing in later versions. `rs-fifo-tic-tac-toe graphics` prints the detected protocol, the size of one cell in pixels and, if images are not used, the reason, and shows a test image when images can be used. With kitty, images are deleted when the game exits (normally, on `Ctrl-C` or on a crash).
+When images are used, the board is drawn as one image: rounded cells, X as two thick diagonal strokes and O as a thick ring, both anti-aliased. The selected cell has a blue frame, hinted cells a green frame and the cells of a winning line a red frame, and a thick red line is drawn through the three centres of the winning line. A mark that will vanish on its owner's next move is drawn dimmed inside a red dashed ring, so it is shown by shape as well as by colour. A new mark draws itself (X stroke by stroke, O clockwise from twelve o'clock) and a vanishing mark shrinks as it fades out. Empty cells show their number small and dim in the top-left corner.
+
+With the evaluation panel on (`e`), every empty cell you can play gets a coloured ring: green for a win, purple for a draw and red for a loss, with the number of moves `n` inside (a draw has no number). A legend under the board reads `Win n / Draw / Loss n  n = moves incl. this one`; see [the evaluation panel](#the-evaluation-panel) for what the values mean. The rest of the screen (status, move log, help, title and result) is still drawn with text. Without images the board is drawn with text as before and there is no legend.
+
+`rs-fifo-tic-tac-toe graphics` prints the detected protocol, the size of one cell in pixels and, if images are not used, the reason, and shows a test image when images can be used. With kitty, images are deleted when the game exits (normally, on `Ctrl-C` or on a crash).
 
 ## Controls during a game
 

@@ -27,7 +27,9 @@ rs-fifo-tic-tac-toe は Rust edition 2024 で，描画に [ratatui](https://rata
 | `src/graphics.rs` | 端末の画像表示方式の判定（`--graphics`，tmux / screen，端末への問い合わせ，1 セルの画素数）と試験画像 |
 | `src/build_info.rs` | タイトル画面と About 画面に出すバージョン文字列 |
 | `src/app.rs` | 画面遷移，入力，通常モードとリプレイモード，バックグラウンドでの解析，アニメーション，セッション戦績 |
-| `src/ui.rs` | 描画 |
+| `src/ui/mod.rs` | 文字による描画（全画面と，画像を使わない場合の盤面） |
+| `src/ui/board_image.rs` | tiny-skia による盤面の画像（マス，X/O，枠，次に消える印の輪，アニメーション，勝ちの線，評価の輪，マス番号），マスごとの部品画像のキャッシュ，盤面の状態と 1 セルの画素数を鍵にした画像と画像プロトコルのキャッシュ |
+| `src/ui/strokes.rs` | 内蔵の線画フォント（数字 0〜9 を単位正方形の中の折れ線と円弧で定義） |
 
 ソルバは規則と残せる手の数の組み合わせごとに 1 回，別スレッドで動き，結果はセッション中キャッシュされます．CPU・ヒント・評価パネルは，その結果を待って使います．
 
@@ -37,6 +39,7 @@ rs-fifo-tic-tac-toe は Rust edition 2024 で，描画に [ratatui](https://rata
 cargo test                                      # unit and integration tests
 cargo test --release --test solver              # the solver tests, faster
 cargo test -- --ignored --nocapture             # text dump of the screens and a full game against the CPU
+cargo test --release -- --ignored --nocapture board_image  # time to build one board image
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
@@ -52,4 +55,6 @@ cargo fmt --check
 | `app_i18n.rs`，`i18n.rs` | タイトル画面の設定キー，全文言の翻訳，日本語の用語 |
 | `regression.rs` | 境界値，パーサのエラー，全設定での手の順序と盤面の不変条件，キー操作による状態遷移，画像表示方式の判定 |
 
-`tests/regression/ui_baseline/` には，タイトル・対局中・終局・リプレイの画面のテキストダンプを両言語で置いています．`src/ui.rs` の単体テストが，画面がこれと一致することを確かめます．
+`tests/regression/ui_baseline/` には，タイトル・対局中・終局・リプレイの画面のテキストダンプを両言語で置いています．`src/ui/mod.rs` の単体テストが，画面がこれと一致することを確かめます．
+
+盤面の画像は，マスごとの部品画像を並べて作ります．部品画像はキャッシュするので，アニメーションの 1 コマでは変わったマスだけを描き直し，残りは写すだけです．`board_image_render_time`（既定では実行しない）は，35 × 15 セル・1 セル 9 × 20 画素の盤面の画像 1 枚を作る時間を，部品画像のキャッシュの有無それぞれで表示し，release ビルドでキャッシュありの場合が 2 ms を超えると失敗します．

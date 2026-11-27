@@ -27,7 +27,9 @@ rs-fifo-tic-tac-toe uses Rust edition 2024, [ratatui](https://ratatui.rs) for dr
 | `src/graphics.rs` | Choosing the terminal image protocol (`--graphics`, tmux / screen, terminal query, cell size in pixels) and the test image |
 | `src/build_info.rs` | The version string shown on the title and About screens |
 | `src/app.rs` | Screens, input, normal and replay modes, background solving, animations and the session tally |
-| `src/ui.rs` | Drawing |
+| `src/ui/mod.rs` | Drawing with text (every screen, and the board when images are not used) |
+| `src/ui/board_image.rs` | Drawing the board as one image with tiny-skia (cells, X/O, frames, the next-to-vanish ring, animations, the winning line, evaluation rings, cell numbers), a per-cell tile cache, and the cache of images and image protocols keyed by the board state and the cell size in pixels |
+| `src/ui/strokes.rs` | The built-in stroke font (digits 0–9 defined as polylines and arcs in a unit square) |
 
 The solver runs on a background thread, once per combination of rule and capacities, and its results are cached for the session. The CPU, the hint and the evaluation panel wait for the result.
 
@@ -37,6 +39,7 @@ The solver runs on a background thread, once per combination of rule and capacit
 cargo test                                      # unit and integration tests
 cargo test --release --test solver              # the solver tests, faster
 cargo test -- --ignored --nocapture             # text dump of the screens and a full game against the CPU
+cargo test --release -- --ignored --nocapture board_image  # time to build one board image
 cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
@@ -52,4 +55,6 @@ The integration tests live in `tests/`:
 | `app_i18n.rs`, `i18n.rs` | Settings keys on the title screen, every message translated, the terminology of the Japanese text |
 | `regression.rs` | Boundary cases, parser errors, queue and board invariants for every configuration, keyboard transitions, and the image protocol decision |
 
-`tests/regression/ui_baseline/` holds text dumps of the title, game, game-over and replay screens in both languages; a unit test in `src/ui.rs` checks that the screens still match them.
+`tests/regression/ui_baseline/` holds text dumps of the title, game, game-over and replay screens in both languages; a unit test in `src/ui/mod.rs` checks that the screens still match them.
+
+The board image is built from one tile image per cell; tiles are cached, so a frame of an animation redraws only the cells that changed and copies the rest. `board_image_render_time` (ignored by default) prints the time to build one board image of 35 × 15 cells at 9 × 20 pixels per cell, with and without the tile cache, and fails in a release build if the cached case takes more than 2 ms.
