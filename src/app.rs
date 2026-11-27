@@ -16,6 +16,7 @@ use crate::i18n::{Lang, Msg};
 use crate::record::{Record, to_text};
 use crate::solver::{Solution, solve_configuration};
 use crate::ui::board_image::BoardImageCache;
+use crate::ui::title_image::TitleImageCache;
 
 /// CPU が考えているふりをする時間．
 const CPU_THINK: Duration = Duration::from_millis(650);
@@ -176,6 +177,8 @@ pub struct App {
     pub graphics: GraphicsDetection,
     /// 盤面の画像と protocol のキャッシュ（描画は `&App` で行うので内部可変）．
     pub board_images: RefCell<BoardImageCache>,
+    /// タイトルロゴの画像と protocol のキャッシュ．画面を移っても捨てない（タイトル画面に戻るたびに作り直さない）．
+    pub title_images: RefCell<TitleImageCache>,
     record_dir: PathBuf,
     rng: Rng,
     solver: SolverCache,
@@ -224,6 +227,7 @@ impl App {
             should_quit: false,
             graphics: GraphicsDetection::default(),
             board_images: RefCell::new(BoardImageCache::new()),
+            title_images: RefCell::new(TitleImageCache::new()),
             record_dir: PathBuf::from("."),
             rng: Rng::seeded(),
             solver: SolverCache::new(),
@@ -269,12 +273,14 @@ impl App {
     pub fn set_graphics_detection(&mut self, detection: GraphicsDetection) {
         self.graphics = detection;
         self.board_images.get_mut().clear();
+        self.title_images.get_mut().clear();
     }
 
     pub fn update_graphics_cell_pixels(&mut self, size: TerminalPixelSize) {
         self.graphics.cell_pixels = update_cell_pixels(self.graphics.cell_pixels, size);
-        // 端末の大きさか 1 セルの画素数が変わったので，盤面の画像を作り直す．
+        // 端末の大きさか 1 セルの画素数が変わったので，盤面とロゴの画像を作り直す．
         self.board_images.get_mut().clear();
+        self.title_images.get_mut().clear();
     }
 
     pub fn replay(&self) -> Option<&ReplayState> {

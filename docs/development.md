@@ -29,7 +29,8 @@ rs-fifo-tic-tac-toe uses Rust edition 2024, [ratatui](https://ratatui.rs) for dr
 | `src/app.rs` | Screens, input, normal and replay modes, background solving, animations and the session tally |
 | `src/ui/mod.rs` | Drawing with text (every screen, and the board when images are not used) |
 | `src/ui/board_image.rs` | Drawing the board as one image with tiny-skia (cells, X/O, frames, the next-to-vanish ring, animations, the winning line, evaluation rings, cell numbers), a per-cell tile cache, and the cache of images and image protocols keyed by the board state and the cell size in pixels |
-| `src/ui/strokes.rs` | The built-in stroke font (digits 0–9 defined as polylines and arcs in a unit square) |
+| `src/ui/strokes.rs` | The built-in stroke font (digits 0–9 and the capital letters F, I, O, T, C, A, E of the title logo, defined as polylines and arcs in a unit square; O is nearly round so it differs from 0) |
+| `src/ui/title_image.rs` | Drawing the title logo (`FIFO` / `TIC TAC TOE`) as one image with the stroke font and a glow, sized to the cells of the text logo, and the cache of the image and its image protocol keyed by the cell size in pixels and the number of cells |
 
 The solver runs on a background thread, once per combination of rule and capacities, and its results are cached for the session. The CPU, the hint and the evaluation panel wait for the result.
 

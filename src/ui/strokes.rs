@@ -2,7 +2,8 @@
 //!
 //! 1 字を «単位正方形の中の折れ線と円弧» で定義し，`tiny-skia` の丸い端の線で描く．
 //! 座標は左上が `(0, 0)`，右下が `(1, 1)` で，y は下向き．角度は度で，0° が右，90° が下（時計回り）．
-//! 字を足すときは [`glyph`] に 1 行足す．
+//! 字を足すときは [`glyph`] に 1 行足す（幅が標準と違う字は [`glyph_aspect`] にも）．
+//! 持っている字は数字 0〜9 と，タイトルロゴに要る英大文字 F・I・O・T・C・A・E．
 
 use tiny_skia::{Color, LineCap, LineJoin, Paint, PathBuilder, Pixmap, Stroke, Transform};
 
@@ -26,6 +27,10 @@ use GlyphStroke::{Arc, Polyline};
 pub const GLYPH_ASPECT: f32 = 0.56;
 /// 字送り（高さを 1 としたとき）．
 pub const GLYPH_ADVANCE: f32 = 0.8;
+/// 字と字の間の空き（高さを 1 としたとき）．字送りから字形の幅を引いたもの．
+pub const GLYPH_GAP: f32 = GLYPH_ADVANCE - GLYPH_ASPECT;
+/// 英大文字の O の幅（高さを 1 としたとき）．数字の 0（細長い楕円）と見分けがつくよう，ほぼ真円にする．
+pub const ROUND_O_ASPECT: f32 = 0.96;
 
 const ZERO: &[GlyphStroke] = &[Arc {
     center: (0.5, 0.5),
@@ -101,6 +106,32 @@ const NINE: &[GlyphStroke] = &[
     Polyline(&[(0.78, 0.5), (0.2, 0.98)]),
 ];
 
+const LETTER_F: &[GlyphStroke] = &[Polyline(&[(0.95, 0.0), (0.0, 0.0), (0.0, 1.0)]), Polyline(&[(0.0, 0.48), (0.75, 0.48)])];
+const LETTER_I: &[GlyphStroke] = &[
+    Polyline(&[(0.5, 0.0), (0.5, 1.0)]),
+    Polyline(&[(0.15, 0.0), (0.85, 0.0)]),
+    Polyline(&[(0.15, 1.0), (0.85, 1.0)]),
+];
+/// O は箱の幅（[`ROUND_O_ASPECT`]）がほぼ高さと同じなので，同じ円でも 0 より丸く描かれる．
+const LETTER_O: &[GlyphStroke] = &[Arc {
+    center: (0.5, 0.5),
+    radius: 0.5,
+    start: 0.0,
+    sweep: 360.0,
+}];
+const LETTER_T: &[GlyphStroke] = &[Polyline(&[(0.0, 0.0), (1.0, 0.0)]), Polyline(&[(0.5, 0.0), (0.5, 1.0)])];
+const LETTER_C: &[GlyphStroke] = &[Arc {
+    center: (0.5, 0.5),
+    radius: 0.5,
+    start: 45.0,
+    sweep: 270.0,
+}];
+const LETTER_A: &[GlyphStroke] = &[Polyline(&[(0.0, 1.0), (0.5, 0.0), (1.0, 1.0)]), Polyline(&[(0.2, 0.62), (0.8, 0.62)])];
+const LETTER_E: &[GlyphStroke] = &[
+    Polyline(&[(0.95, 0.0), (0.0, 0.0), (0.0, 1.0), (0.95, 1.0)]),
+    Polyline(&[(0.0, 0.5), (0.8, 0.5)]),
+];
+
 /// 字形を返す．持っていない字は `None`．
 pub fn glyph(character: char) -> Option<&'static [GlyphStroke]> {
     Some(match character {
@@ -114,8 +145,23 @@ pub fn glyph(character: char) -> Option<&'static [GlyphStroke]> {
         '7' => SEVEN,
         '8' => EIGHT,
         '9' => NINE,
+        'F' => LETTER_F,
+        'I' => LETTER_I,
+        'O' => LETTER_O,
+        'T' => LETTER_T,
+        'C' => LETTER_C,
+        'A' => LETTER_A,
+        'E' => LETTER_E,
         _ => return None,
     })
+}
+
+/// 字形の幅（高さを 1 としたとき）．O だけ広く，それ以外（持っていない字を含む）は [`GLYPH_ASPECT`]．
+pub fn glyph_aspect(character: char) -> f32 {
+    match character {
+        'O' => ROUND_O_ASPECT,
+        _ => GLYPH_ASPECT,
+    }
 }
 
 /// 文字列を描くときの大きさと色．
@@ -129,23 +175,24 @@ pub struct TextStyle {
     pub alpha: u8,
 }
 
-/// 文字列の幅（画素）．持っていない字も 1 字分の幅をとる．
+/// 文字列の幅（画素）．持っていない字も 1 字分の幅をとる．字の間は [`GLYPH_GAP`]．
 pub fn text_width(text: &str, height: f32) -> f32 {
     let count = text.chars().count();
     if count == 0 {
         return 0.0;
     }
-    height * (GLYPH_ADVANCE * (count - 1) as f32 + GLYPH_ASPECT)
+    height * (text.chars().map(glyph_aspect).sum::<f32>() + GLYPH_GAP * (count - 1) as f32)
 }
 
 /// 文字列を左上 `(x, y)` から描く．持っていない字は飛ばす．
 pub fn draw_text(pixmap: &mut Pixmap, text: &str, x: f32, y: f32, style: TextStyle) {
     let mut left = x;
     for character in text.chars() {
+        let width = style.height * glyph_aspect(character);
         if let Some(strokes) = glyph(character) {
-            draw_glyph(pixmap, strokes, left, y, style.height * GLYPH_ASPECT, style.height, style);
+            draw_glyph(pixmap, strokes, left, y, width, style.height, style);
         }
-        left += style.height * GLYPH_ADVANCE;
+        left += width + style.height * GLYPH_GAP;
     }
 }
 
@@ -211,9 +258,47 @@ pub fn draw_glyph(pixmap: &mut Pixmap, strokes: &[GlyphStroke], x: f32, y: f32, 
 mod tests {
     use super::*;
 
+    /// タイトルロゴに要る英大文字．
+    const LETTERS: [char; 7] = ['F', 'I', 'O', 'T', 'C', 'A', 'E'];
+
+    fn draw_alone(character: char) -> Pixmap {
+        let mut pixmap = Pixmap::new(48, 40).unwrap();
+        draw_text_centered(
+            &mut pixmap,
+            &character.to_string(),
+            24.0,
+            20.0,
+            TextStyle {
+                height: 30.0,
+                width: 4.0,
+                color: (10, 200, 30),
+                alpha: 255,
+            },
+        );
+        pixmap
+    }
+
     #[test]
-    fn every_digit_has_a_glyph_inside_the_unit_square() {
-        for digit in '0'..='9' {
+    fn logo_letters_draw_pixels_and_o_differs_from_zero() {
+        for letter in LETTERS {
+            let inked = draw_alone(letter).pixels().iter().filter(|pixel| pixel.alpha() > 0).count();
+            assert!(inked > 20, "letter {letter} drew {inked} pixels");
+        }
+        assert_ne!(draw_alone('O').data(), draw_alone('0').data(), "O and 0 look the same");
+        assert!(glyph_aspect('O') > glyph_aspect('0') + 0.3, "O is not rounder than 0");
+        assert!(glyph('B').is_none());
+    }
+
+    #[test]
+    fn text_width_matches_the_drawn_advance() {
+        assert_eq!(text_width("", 10.0), 0.0);
+        assert!((text_width("12", 10.0) - 10.0 * (GLYPH_ADVANCE + GLYPH_ASPECT)).abs() < 1e-4);
+        assert!((text_width("OO", 10.0) - 10.0 * (2.0 * ROUND_O_ASPECT + GLYPH_GAP)).abs() < 1e-4);
+    }
+
+    #[test]
+    fn every_glyph_lies_inside_the_unit_square() {
+        for digit in ('0'..='9').chain(LETTERS) {
             let strokes = glyph(digit).unwrap_or_else(|| panic!("missing glyph {digit}"));
             assert!(!strokes.is_empty());
             for stroke in strokes {

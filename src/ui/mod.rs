@@ -2,6 +2,7 @@
 
 pub mod board_image;
 pub mod strokes;
+pub mod title_image;
 
 use ratatui::{
     Frame,
@@ -86,10 +87,7 @@ pub fn draw(frame: &mut Frame, app: &App) {
         return;
     }
     let image_area = match app.screen {
-        Screen::Title => {
-            draw_title(frame, app, area);
-            None
-        }
+        Screen::Title => draw_title(frame, app, area),
         Screen::About => {
             draw_about(frame, app, area);
             None
@@ -126,7 +124,8 @@ fn board_cells_area(column: Rect) -> Rect {
     )
 }
 
-fn draw_title(frame: &mut Frame, app: &App, area: Rect) {
+/// タイトル画面を描く．ロゴを画像で描いたときはその領域を返す．
+fn draw_title(frame: &mut Frame, app: &App, area: Rect) -> Option<Rect> {
     let [top, logo, subtitle, menu, footer, bottom] = Layout::vertical([
         Constraint::Fill(1),
         Constraint::Length(5),
@@ -137,6 +136,7 @@ fn draw_title(frame: &mut Frame, app: &App, area: Rect) {
     ])
     .areas(area);
     let _ = (top, bottom);
+    let logo_image = draw_title_image(frame, app, logo);
     let logo_lines = [
         "FIFO",
         "╔╦╗ ╦ ╔═╗   ╔╦╗ ╔═╗ ╔═╗   ╔╦╗ ╔═╗ ╔═╗",
@@ -144,15 +144,17 @@ fn draw_title(frame: &mut Frame, app: &App, area: Rect) {
         " ╩  ╩ ╚═╝    ╩  ╩ ╩ ╚═╝    ╩  ╚═╝ ╚═╝",
         "",
     ];
-    frame.render_widget(
-        Paragraph::new(
-            logo_lines
-                .map(|line| Line::styled(line, fg(ACCENT).add_modifier(Modifier::BOLD)))
-                .to_vec(),
-        )
-        .alignment(Alignment::Center),
-        logo,
-    );
+    if logo_image.is_none() {
+        frame.render_widget(
+            Paragraph::new(
+                logo_lines
+                    .map(|line| Line::styled(line, fg(ACCENT).add_modifier(Modifier::BOLD)))
+                    .to_vec(),
+            )
+            .alignment(Alignment::Center),
+            logo,
+        );
+    }
     frame.render_widget(
         Paragraph::new(vec![
             Line::styled(
@@ -206,6 +208,33 @@ fn draw_title(frame: &mut Frame, app: &App, area: Rect) {
         Paragraph::new(Span::styled(build_info::short_version(), fg(DIM))).alignment(Alignment::Right),
         Rect::new(area.x, area.bottom().saturating_sub(1), area.width.saturating_sub(1), 1),
     );
+    logo_image
+}
+
+/// タイトルロゴの領域（文字のロゴの領域 `logo` の 5 行．画像は «FIFO» に 2 行，«TIC TAC TOE» に 3 行を使う）．
+/// 入りきらないときは `None`．
+fn title_logo_area(logo: Rect) -> Option<Rect> {
+    if logo.width < title_image::LOGO_COLUMNS || logo.height < title_image::LOGO_ROWS {
+        return None;
+    }
+    Some(Rect::new(
+        logo.x + (logo.width - title_image::LOGO_COLUMNS) / 2,
+        logo.y,
+        title_image::LOGO_COLUMNS,
+        title_image::LOGO_ROWS,
+    ))
+}
+
+/// タイトルロゴを画像で置く．画像を使えないときやロゴの領域が無いときは何もせず `None` を返す（文字のロゴで描く）．
+fn draw_title_image(frame: &mut Frame, app: &App, logo: Rect) -> Option<Rect> {
+    if app.graphics.mode == crate::graphics::GraphicsMode::Off || app.graphics.cell_pixels.is_none() {
+        return None;
+    }
+    let rect = title_logo_area(logo)?;
+    let mut cache = app.title_images.borrow_mut();
+    let protocol = cache.protocol(&app.graphics, rect.width, rect.height)?;
+    frame.render_widget(Image::new(protocol), rect);
+    Some(rect)
 }
 
 fn draw_about(frame: &mut Frame, app: &App, area: Rect) {
@@ -1234,6 +1263,48 @@ mod tests {
                 assert_eq!(buffer[(x, y)].symbol() == "*", !inside, "particle at {x},{y}");
             }
         }
+    }
+
+    fn graphics_on(app: &mut App) {
+        app.set_graphics_detection(crate::graphics::GraphicsDetection {
+            mode: crate::graphics::GraphicsMode::Kitty,
+            cell_pixels: Some(crate::graphics::CellPixels::new(9, 20)),
+            reason: crate::graphics::GraphicsReason::QueryUnavailable,
+        });
+    }
+
+    #[test]
+    fn title_logo_area_matches_the_text_logo_and_falls_back_when_narrow() {
+        let logo = Rect::new(3, 7, 80, 5);
+        assert_eq!(title_logo_area(logo), Some(Rect::new(3 + (80 - 37) / 2, 7, 37, 5)));
+        assert_eq!(title_logo_area(Rect::new(0, 0, 36, 5)), None);
+        assert_eq!(title_logo_area(Rect::new(0, 0, 80, 4)), None);
+    }
+
+    #[test]
+    fn title_logo_is_an_image_when_graphics_are_on_and_is_not_rebuilt_on_return() {
+        let mut app = App::with_lang(Lang::En);
+        let text_screen = render(&app, MIN_WIDTH, MIN_HEIGHT);
+        assert!(text_screen.contains("╔╦╗"), "text logo missing without graphics");
+        assert!(app.title_images.borrow().is_empty());
+
+        graphics_on(&mut app);
+        // 最小の 80×24 でも 37×5 の画像のロゴが入る．
+        let screen = render(&app, MIN_WIDTH, MIN_HEIGHT);
+        assert!(!screen.contains("╔╦╗"), "text logo drawn under the image: {screen}");
+        assert_eq!(app.title_images.borrow().build_count(), 1);
+
+        app.on_key(KeyEvent::from(KeyCode::Char('a')));
+        render(&app, MIN_WIDTH, MIN_HEIGHT);
+        app.on_key(KeyEvent::from(KeyCode::Esc));
+        assert_eq!(app.screen, Screen::Title);
+        render(&app, MIN_WIDTH, MIN_HEIGHT);
+        render(&app, MIN_WIDTH, MIN_HEIGHT);
+        assert_eq!(
+            app.title_images.borrow().build_count(),
+            1,
+            "the logo was rebuilt on returning to the title"
+        );
     }
 
     fn baseline_screens(lang: Lang) -> [(&'static str, App); 4] {
