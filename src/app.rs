@@ -406,10 +406,10 @@ impl App {
             return;
         }
         if matches!(self.mode, Mode::Replay(_)) {
-            if key.code == KeyCode::Esc {
-                self.should_quit = true;
-            } else {
-                self.on_replay_key(key.code);
+            match key.code {
+                KeyCode::Esc => self.should_quit = true,
+                KeyCode::Char('t') => self.leave_replay_to_title(),
+                _ => self.on_replay_key(key.code),
             }
             return;
         }
@@ -630,6 +630,29 @@ impl App {
                 self.message = Msg::Draw.text(self.lang).into();
             }
         }
+    }
+
+    /// リプレイを抜けてタイトル画面へ移る．以後は普通の対局のモードで，リプレイの状態（棋譜とその設定・
+    /// 再生位置・アニメーション・結果画面の画像のキャッシュ）は持ち越さない．設定と先手は通常の起動と同じ既定に戻す．
+    fn leave_replay_to_title(&mut self) {
+        if !matches!(self.mode, Mode::Replay(_)) {
+            return;
+        }
+        self.mode = Mode::Normal;
+        self.first = Side::Human;
+        self.settings = Settings::default();
+        self.game = Game::with_settings(self.first, self.settings);
+        self.cursor = 4;
+        self.hint = Hint::None;
+        self.log.clear();
+        self.message.clear();
+        self.placement = None;
+        self.cpu = None;
+        self.particles.clear();
+        self.game_over_at = None;
+        self.result_images.get_mut().clear();
+        self.board_images.get_mut().clear();
+        self.screen = Screen::Title;
     }
 
     fn on_replay_key(&mut self, code: KeyCode) {
@@ -1023,6 +1046,67 @@ mod tests {
         unfinished.game_over_at = Some(Instant::now() - Duration::from_secs(3));
         unfinished.on_tick();
         assert!(!unfinished.should_quit);
+    }
+
+    #[test]
+    fn t_leaves_replay_for_title_from_midway_and_result_then_enter_starts_a_game() {
+        for to_result in [false, true] {
+            let record = Record {
+                settings: Settings {
+                    rule: Rule::T1,
+                    ..Settings::default()
+                },
+                ..unfinished_record()
+            };
+            let mut app = App::new_replay(record, Duration::from_millis(1_500), false, true, Lang::En);
+            app.on_key(key(KeyCode::Right));
+            if to_result {
+                app.on_key(key(KeyCode::End));
+                assert_eq!(app.screen, Screen::GameOver);
+            } else {
+                assert!(app.placement.is_some());
+            }
+
+            app.on_key(key(KeyCode::Char('t')));
+            assert!(!app.should_quit);
+            assert!(app.replay().is_none(), "to_result={to_result}: still in replay mode");
+            assert!(matches!(app.mode, Mode::Normal));
+            assert_eq!(app.screen, Screen::Title);
+            assert!(app.placement.is_none());
+            assert!(app.cpu.is_none());
+            assert!(app.particles.is_empty());
+            assert!(app.game_over_at.is_none());
+            assert!(app.log.is_empty());
+            assert!(app.game.history.is_empty());
+            assert_eq!(app.first, Side::Human);
+            assert_eq!(app.settings, Settings::default());
+            assert_eq!(app.game.settings, Settings::default());
+            // 終了時に抜ける設定のリプレイでも，タイトルでは時間が経っても終わらない．
+            app.on_tick();
+            assert!(!app.should_quit);
+
+            app.on_key(key(KeyCode::Enter));
+            assert_eq!(app.screen, Screen::Playing);
+            assert!(matches!(app.mode, Mode::Normal));
+            assert!(app.human_can_act());
+            assert_eq!(app.side_name(Side::Human), Side::Human.label(Lang::En));
+            app.on_key(key(KeyCode::Enter));
+            assert_eq!(app.game.board[4], Some(Mark::X));
+        }
+    }
+
+    #[test]
+    fn esc_and_q_still_quit_replay() {
+        for code in [KeyCode::Esc, KeyCode::Char('q')] {
+            for to_result in [false, true] {
+                let mut app = App::new_replay(complete_record(), Duration::from_millis(1_500), true, false, Lang::En);
+                if to_result {
+                    app.on_key(key(KeyCode::End));
+                }
+                app.on_key(key(code));
+                assert!(app.should_quit, "{code:?} to_result={to_result}");
+            }
+        }
     }
 
     #[test]

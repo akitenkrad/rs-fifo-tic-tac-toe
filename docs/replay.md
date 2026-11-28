@@ -34,9 +34,12 @@ If the file cannot be read or the record is invalid, the problem (with its line 
 | `End` / `G` | Go to the end |
 | `+` / `-` | Faster / slower (250 ms steps) |
 | `e` | Toggle the evaluation panel |
+| `t` | Leave the replay for the title screen (from there `Enter` starts a normal game with the default settings) |
 | `q` / `Esc` / `Ctrl-C` | Quit |
 
-The header shows whether playback is running, paused or finished, the move number (`k/N`) and the interval. The status panel shows the rule, the capacities and each player's marks from oldest to newest. When playback reaches the last move, the right-hand column becomes the same result frame as at the end of a game (see [the result screen](gameplay.md#the-result-screen)): the headline names the winner or the draw, or shows "End of record" for a record that stops early. The card shows the number of moves and the rule with both capacities (no session score), and the evaluation strip is seen **from X's side**, since a record has no "you": the colour of X means X could force a win, the colour of O that O could, purple a draw. For a record that stops early the last block is the value of the last position rather than a result. The keys read `←` back, `q` quit; `←` steps back one move and brings back the status panel and the move log.
+The help panel at the bottom lists `g/G` for the start and end; `Home` and `End` do the same.
+
+The header shows whether playback is running, paused or finished, the move number (`k/N`) and the interval. The status panel shows the rule, the capacities and each player's marks from oldest to newest. When playback reaches the last move, the right-hand column becomes the same result frame as at the end of a game (see [the result screen](gameplay.md#the-result-screen)): the headline names the winner or the draw, or shows "End of record" for a record that stops early. The card shows the number of moves and the rule with both capacities (no session score), and the evaluation strip is seen **from X's side**, since a record has no "you": the colour of X means X could force a win, the colour of O that O could, purple a draw. For a record that stops early the last block is the value of the last position rather than a result. The keys read `←` back, `t` title, `q` quit; `←` steps back one move and brings back the status panel and the move log, and `t` leaves the replay for the title screen.
 
 ### Text output
 
